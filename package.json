@@ -1,0 +1,21 @@
+{
+  "name": "chartcheck",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Browser extension that finds charts in your feed and flags misleading ones.",
+  "scripts": {
+    "build": "node build.js",
+    "test": "node --test test/unit.test.js",
+    "test:browser": "node test/browser.js",
+    "eval:draw": "node eval/draw.js",
+    "eval:score": "node eval/score.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "puppeteer-core": "^26.3.0"
+  }
+}

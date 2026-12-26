@@ -1,0 +1,8 @@
+node_modules/
+dist/
+dist-test/
+test/output/
+.env
+eval/output/
+# Someone else's figure, kept on this computer only. The tests draw a substitute without it.
+test/fixtures/no-cot-vs-aeci.png

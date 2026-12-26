@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>ChartCheck settings</title><link rel="stylesheet" href="ui.css">
+<body><main>
+  <h1>ChartCheck settings</h1>
+  <form id="form">
+    <label for="apiKey">API key</label>
+    <input id="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-… or sk-ant-…">
+    <p class="hint">Use a key from <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noreferrer">OpenRouter</a> or the <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noreferrer">Claude Console</a>. It is stored in this browser, unencrypted, and sent only to the service it came from. Set a spending limit there.</p>
+
+    <label for="model">Reviewer</label>
+    <select id="model">
+      <option value="claude-sonnet-5-6">Claude Sonnet 5.6 (recommended)</option>
+      <option value="claude-opus-5-6">Claude Opus 5.6 (about twice the price)</option>
+    </select>
+
+    <label for="dailyLimit">Most charts to check per day</label>
+    <input id="dailyLimit" type="number" min="1" max="1000" required>
+    <p class="hint">Each new chart costs about 1 cent with Sonnet, or 2 with Opus. Charts you have already seen are free.</p>
+
+    <button>Save</button> <span id="saved" role="status"></span>
+  </form>
+
+  <label class="check"><input type="checkbox" id="everywhere"> Run on every website</label>
+  <p class="hint">Normally this runs only on X, Reddit, LinkedIn, Facebook, Instagram, Threads and Bluesky, and never in their message inboxes. With this on, chart-like images from any page you open can be sent to Claude, including pages behind a login.</p>
+
+  <h2>What gets sent</h2>
+  <p class="hint">Most photos are filtered out on your computer. Images that could be a chart go to Claude, through OpenRouter if you use an OpenRouter key. For charts, the text of the post and the image description go too. OpenRouter is told to skip providers that may train on your data. Anthropic keeps requests to Claude Opus 5.6 for 30 days.</p>
+</main><script src="options.js"></script></body></html>

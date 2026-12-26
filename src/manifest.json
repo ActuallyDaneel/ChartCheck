@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "ChartCheck",
+  "version": "0.1.0",
+  "description": "Finds charts in your feed and flags misleading axes, distortions and missing context.",
+  "minimum_chrome_version": "120",
+  "permissions": ["storage", "scripting"],
+  "host_permissions": [
+    "https://api.anthropic.com/*", "https://openrouter.ai/api/*",
+    "https://x.com/*", "https://twitter.com/*", "https://pbs.twimg.com/*",
+    "https://*.reddit.com/*", "https://*.redd.it/*", "https://*.redditmedia.com/*",
+    "https://www.linkedin.com/*", "https://*.licdn.com/*",
+    "https://www.facebook.com/*", "https://*.fbcdn.net/*",
+    "https://www.instagram.com/*", "https://*.cdninstagram.com/*",
+    "https://www.threads.com/*", "https://www.threads.net/*",
+    "https://bsky.app/*", "https://cdn.bsky.app/*"
+  ],
+  "optional_host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [{
+    "matches": [
+      "https://x.com/*", "https://twitter.com/*", "https://*.reddit.com/*",
+      "https://www.linkedin.com/*", "https://www.facebook.com/*",
+      "https://www.instagram.com/*", "https://www.threads.com/*",
+      "https://www.threads.net/*", "https://bsky.app/*"
+    ],
+    "js": ["content.js"],
+    "run_at": "document_idle"
+  }],
+  "action": { "default_popup": "popup.html", "default_title": "ChartCheck" },
+  "options_ui": { "page": "options.html", "open_in_tab": true }
+}
