@@ -150,6 +150,57 @@ try {
   await page.keyboard.press('Escape');
   assert.equal(await page.$('chart-check-panel'), null);
 
+  // Image viewers put layers and click handlers around the image. The badge must still open,
+  // but it must not take clicks meant for something that really covers it.
+  const obstacles = {
+    'clear layer over the image': [true, (box) => { box.insertAdjacentHTML('beforeend', '<div class="t" style="position:absolute;inset:0;z-index:9"></div>'); }],
+    'viewer that catches clicks first': [true, (box, signal) => { box.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); }, { capture: true, signal }); }],
+    'viewer that captures the pointer': [true, (box, signal) => { box.addEventListener('pointerdown', (e) => box.setPointerCapture(e.pointerId), { capture: true, signal }); }],
+    'something else on the page scrolls': [true, (box, signal) => {
+      document.body.insertAdjacentHTML('beforeend', '<div class="t" style="position:fixed;bottom:0;height:20px;overflow:auto"><p style="height:900px">chat</p></div>');
+      const chat = document.body.lastElementChild; const timer = setInterval(() => { chat.scrollTop += 5; }, 30); signal.addEventListener('abort', () => clearInterval(timer));
+    }],
+    'page styles that turn off clicks': [true, (box) => { box.insertAdjacentHTML('beforeend', '<style class="t">a > :not(img) { pointer-events: none !important }</style>'); }],
+    'page styles that hide unknown elements': [true, (box) => { box.insertAdjacentHTML('beforeend', '<style class="t">html > :not(head, body) { display: none !important }</style>'); }],
+    'post shown in a modal window': [true, (box, signal) => {
+      const post = box.closest('article'); const modal = document.createElement('dialog');
+      post.before(modal); modal.append(post); modal.showModal(); signal.addEventListener('abort', () => modal.replaceWith(post));
+    }],
+    'blurred copy behind the image': [true, async (box) => {
+      const copy = box.querySelector('img').cloneNode(); copy.id = ''; copy.className = 't'; copy.style.cssText = 'position:absolute;inset:0;filter:blur(9px);z-index:-1';
+      box.prepend(copy); await new Promise((r) => setTimeout(r, 900));
+    }],
+    'menu over the badge': [false, (box) => { box.insertAdjacentHTML('beforeend', '<div class="t" style="position:absolute;right:0;top:0;width:200px;height:90px;z-index:9"></div>'); }],
+    'spoiler cover': [false, (box) => { box.insertAdjacentHTML('beforeend', '<div class="t" style="position:absolute;inset:0;z-index:9;background:#333"></div>'); }],
+    'full-screen dialog': [false, () => { document.body.insertAdjacentHTML('beforeend', '<div class="t" style="position:fixed;inset:0;z-index:99"></div>'); }],
+  };
+  const wrong = [];
+  await page.evaluate(() => document.querySelector('#user').closest('article').scrollIntoView({ block: 'center' }));
+  for (const [name, [opens, setUp]] of Object.entries(obstacles)) {
+    const [x, y] = await page.evaluate(async (code) => {
+      const box = document.querySelector('#user').parentElement;
+      window.undo = new AbortController();
+      document.addEventListener('click', (e) => e.preventDefault(), { signal: window.undo.signal }); // stay on this page
+      await (0, eval)(`(${code})`)(box, window.undo.signal);
+      const badges = () => [...box.querySelectorAll('chart-check-badge')];
+      while (!badges().length || badges().some((b) => b.dataset.level === 'checking')) await new Promise((r) => setTimeout(r, 50));
+      const b = badges().at(-1).getBoundingClientRect();
+      return [b.x + b.width / 2, b.y + b.height / 2];
+    }, setUp.toString());
+    await page.mouse.click(x, y);
+    await new Promise((r) => setTimeout(r, 200));
+    // Open means a person can see it and click in it, not just that it exists.
+    const visible = await page.evaluate(() => {
+      const panel = document.querySelector('chart-check-panel');
+      const r = panel?.shadowRoot.querySelector('section').getBoundingClientRect();
+      return Boolean(r?.width) && document.elementFromPoint(r.x + r.width / 2, r.y + 20) === panel;
+    });
+    if (visible !== opens) wrong.push(name);
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => { window.undo.abort(); document.querySelectorAll('.t').forEach((e) => e.remove()); });
+  }
+  assert.deepEqual(wrong, [], 'the badge click went to the wrong place');
+
   // Badge sits on the image.
   const offset = await page.evaluate(() => { const i = document.querySelector('#user'); const a = i.getBoundingClientRect(); const b = i.parentElement.querySelector('chart-check-badge').getBoundingClientRect(); return [Math.round(a.right - b.right), Math.round(b.top - a.top)]; });
   assert.deepEqual(offset, [10, 10]);

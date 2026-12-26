@@ -47,8 +47,55 @@ const make = (tag, props = {}, ...children) => {
   return element;
 };
 
-export function createBadge(img, openSettings) {
+/** Page styles beat a shadow root's own :host rules, so what must hold is set where the page cannot override it. */
+function pin(host, styles) {
+  for (const [name, value] of Object.entries({ display: 'block', visibility: 'visible', opacity: '1', ...styles })) host.style.setProperty(name, value, 'important');
+}
+
+const live = new Set(); // badges on the page: { host, button, img, post, open }
+let pressed = null;
+
+// Image viewers put clear layers over images, or catch clicks on them first. So mouse clicks are
+// matched to a badge by position, at the window, before the page's own handlers see them.
+for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+  addEventListener(type, (event) => {
+    if (event.button !== 0 || (type === 'click' && event.detail === 0)) return; // detail 0 is a keyboard click
+    const badge = badgeAt(event.clientX, event.clientY);
+    if (type === 'pointerdown') pressed = badge;
+    if (!badge || badge !== pressed) return;
+    event.stopImmediatePropagation();
+    if (type === 'click') { event.preventDefault(); badge.open(); }
+  }, { capture: true });
+}
+
+function badgeAt(x, y) {
+  for (const badge of live) {
+    const r = badge.button.getBoundingClientRect();
+    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom && isReachable(badge, x, y)) return badge;
+  }
+  return null;
+}
+
+/** True if the badge is on top, or under nothing but a clear layer that its own post spreads over the image. */
+function isReachable({ host, img, post }, x, y) {
+  let top = document.elementFromPoint(x, y);
+  if (top === host) return true;
+  if (!top || !post.contains(top)) return false;
+  for (let inner; (inner = top.shadowRoot?.elementFromPoint(x, y)) && inner !== top;) top = inner;
+  const style = getComputedStyle(top);
+  const clear = style.backgroundColor === 'rgba(0, 0, 0, 0)' && style.backgroundImage === 'none' && style.backdropFilter === 'none';
+  return clear && !top.matches('img, video, canvas, iframe') && covers(top, img) && covers(post, top);
+}
+
+function covers(outer, inner) {
+  const a = outer.getBoundingClientRect();
+  const b = inner.getBoundingClientRect();
+  return a.left <= b.left + 2 && a.top <= b.top + 2 && a.right >= b.right - 2 && a.bottom >= b.bottom - 2;
+}
+
+export function createBadge(img, post, openSettings) {
   const host = make('chart-check-badge');
+  pin(host, { position: 'absolute', 'z-index': '3', 'pointer-events': 'auto' });
   const shadow = host.attachShadow({ mode: 'open' });
   const icon = make('span', { className: 'icon', ariaHidden: 'true' });
   const text = make('span');
@@ -60,10 +107,10 @@ export function createBadge(img, openSettings) {
   for (const type of ['click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'keydown', 'keyup']) {
     host.addEventListener(type, (event) => event.stopPropagation());
   }
-  button.addEventListener('click', (event) => {
-    event.preventDefault();
-    if (verdict.level !== 'checking') togglePanel(button, verdict, openSettings);
-  });
+  const open = () => { if (verdict.level !== 'checking') togglePanel(button, verdict, openSettings); };
+  button.addEventListener('click', (event) => { event.preventDefault(); open(); }); // keyboard
+  const entry = { host, button, img, post, open };
+  live.add(entry);
 
   const place = () => {
     const anchor = host.offsetParent;
@@ -91,7 +138,7 @@ export function createBadge(img, openSettings) {
   };
   show(verdict);
   resize.observe(img);
-  return { show, keep, remove() { resize.disconnect(); host.remove(); if (panel?.opener === button) closePanel(); } };
+  return { show, keep, remove() { live.delete(entry); resize.disconnect(); host.remove(); if (panel?.opener === button) closePanel(); } };
 }
 
 let panel = null;
@@ -110,6 +157,7 @@ function togglePanel(opener, verdict, openSettings) {
 
   const look = LOOK[verdict.level];
   const host = make('chart-check-panel');
+  pin(host, { position: 'fixed', inset: '0', margin: '0', transform: 'none', 'pointer-events': 'none' });
   host.style.setProperty('--c', look.color);
   const close = make('button', { type: 'button', textContent: '✕', ariaLabel: 'Close' });
   const settings = verdict.level === 'unchecked' && make('button', { type: 'button', className: 'settings', textContent: 'Open settings' });
@@ -127,7 +175,10 @@ function togglePanel(opener, verdict, openSettings) {
     verdict.level !== 'unchecked' && make('p', { className: 'foot', textContent: 'AI review of how the data is presented. It can be wrong, and it does not check whether the numbers are true.' }),
   );
   host.attachShadow({ mode: 'open' }).append(make('style', { textContent: PANEL_CSS }), section);
-  document.documentElement.append(host);
+  // Everything outside an open modal window is dead to clicks, so the panel goes inside it.
+  (opener.getRootNode().host.closest(':modal') ?? document.documentElement).append(host);
+  host.popover = 'manual';
+  host.showPopover(); // the browser's top layer: nothing on the page can cover or clip it
 
   const at = opener.getBoundingClientRect();
   const box = section.getBoundingClientRect();
@@ -141,7 +192,11 @@ function togglePanel(opener, verdict, openSettings) {
   settings && settings.addEventListener('click', openSettings, { signal });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); dismiss(); } }, { signal, capture: true });
   document.addEventListener('pointerdown', (e) => { if (!e.composedPath().includes(host) && !e.composedPath().includes(opener)) closePanel(); }, { signal, capture: true });
-  addEventListener('scroll', (e) => { if (e.target !== section) closePanel(); }, { signal, capture: true, passive: true });
+  // Close when the badge moves away, but not when some other part of the page scrolls.
+  addEventListener('scroll', () => {
+    const now = opener.getBoundingClientRect();
+    if (Math.abs(now.top - at.top) > 4 || Math.abs(now.left - at.left) > 4) closePanel();
+  }, { signal, capture: true, passive: true });
   panel = { host, opener, stop };
   close.focus({ preventScroll: true });
 }

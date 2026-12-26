@@ -59,7 +59,7 @@ async function check(img, state) {
   if (first.value?.inactive) { state.started = false; return; } // off or not set up yet
   if (!first.value?.chart || tracked.get(img) !== state || !img.isConnected) return;
 
-  state.badge = createBadge(img, () => ask({ type: 'openSettings' }));
+  state.badge = createBadge(img, img.closest(POST) ?? img.parentElement, () => ask({ type: 'openSettings' }));
   badged.add(img);
   if (first.value.verdict) { state.badge.show(first.value.verdict); return; }
   const second = await ask({ type: 'review', ...request });
