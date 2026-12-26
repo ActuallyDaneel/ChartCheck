@@ -20,8 +20,9 @@
   </form>
 
   <label class="check"><input type="checkbox" id="everywhere"> Run on every website</label>
-  <p class="hint">Normally this runs only on X, Reddit, LinkedIn, Facebook, Instagram, Threads and Bluesky, and never in their message inboxes. With this on, chart-like images from any page you open can be sent to Claude, including pages behind a login.</p>
+  <p class="hint">Normally this runs only on X, Reddit, LinkedIn, Facebook, Instagram, Threads and Bluesky, and never in their message inboxes. With this on, chart-like images from any page you open can be sent to Claude, including pages behind a login, such as a bank or work dashboard.</p>
+  <p class="hint">This also turns on checks for charts the page draws itself, such as interactive ones, on every site including the ones above. Chrome only allows the screenshots they need with this on. The screenshot is cropped to the chart and its title, legend and caption on your computer, and only that part is sent.</p>
 
   <h2>What gets sent</h2>
-  <p class="hint">Most photos are filtered out on your computer. Images that could be a chart go to Claude, through OpenRouter if you use an OpenRouter key. For charts, the text of the post and the image description go too. OpenRouter is told to skip providers that may train on your data. Anthropic keeps requests to Claude Opus 5.6 for 30 days.</p>
+  <p class="hint">Most photos are filtered out on your computer. Images that could be a chart go to Claude, through OpenRouter if you use an OpenRouter key. For charts, the text of the post or the text around the chart, and any image description, go too. OpenRouter is told to skip providers that may train on your data. Anthropic keeps requests to Claude Opus 5.6 for 30 days.</p>
 </main><script src="options.js"></script></body></html>

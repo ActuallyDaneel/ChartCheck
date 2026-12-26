@@ -8,6 +8,7 @@
     "build": "node build.js",
     "test": "node --test test/unit.test.js",
     "test:browser": "node test/browser.js",
+    "test:drawn": "node test/drawn.js",
     "eval:draw": "node eval/draw.js",
     "eval:score": "node eval/score.js"
   },

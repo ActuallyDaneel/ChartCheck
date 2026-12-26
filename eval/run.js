@@ -1,20 +1,20 @@
 // Sends the test charts to vision models through OpenRouter and saves every reply.
-//   node --env-file=.env eval/run.js review <pass> <model,model,…> [basic | hard | chart,chart,…]
-//   node --env-file=.env eval/run.js triage <pass> <model,model,…>
+//   node --env-file=.env eval/run.js review <pass> <model,model,…> [basic | hard | live | chart,chart,…]
+//   node --env-file=.env eval/run.js triage <pass> <model,model,…> [live]
 // Finished replies are kept, so running it again only fills gaps.
 import { appendFile, readFile, readdir } from 'node:fs/promises';
-import { CRITIQUE_PROMPT, CRITIQUE_SCHEMA, TRIAGE_PROMPT, TRIAGE_SCHEMA } from '../src/rubric.js';
-import { CHARTS, NOT_CHARTS } from './charts.js';
+import { CRITIQUE_PROMPT, CRITIQUE_SCHEMA, LIVE_NOTE, TRIAGE_PROMPT, TRIAGE_SCHEMA } from '../src/rubric.js';
+import { CHARTS, LIVE_CHARTS, NOT_CHARTS } from './charts.js';
 
 const OUT = 'eval/output';
-const SPEND_CAP = 5.9; // dollars, over every run saved in eval/output
+const SPEND_CAP = 6.3; // dollars, over every run saved in eval/output
 const AT_ONCE = 50; // requests at once over all models. 280 swamped the connection
 const TIMEOUT = 100_000;
 
 const [job, pass, modelList, only] = process.argv.slice(2);
 const review = job === 'review';
 const cases = review ? [...CHARTS, { id: 'example', post: 'Model 7 jump on the internal tests.' }] : [...CHARTS, ...NOT_CHARTS];
-const wanted = !only ? cases : cases.filter((c) => (only === 'hard' ? c.hard : only === 'basic' ? !c.hard : only.split(',').includes(c.id)));
+const wanted = only === 'live' ? LIVE_CHARTS : !only ? cases : cases.filter((c) => (only === 'hard' ? c.hard : only === 'basic' ? !c.hard : only.split(',').includes(c.id)));
 
 const saved = [];
 for (const file of await readdir(OUT)) {
@@ -31,7 +31,7 @@ for (const file of await readdir(`${OUT}/charts`)) {
 
 function body(model, c) {
   const words = review
-    ? `Review this chart. Material posted with it, as JSON:\n${JSON.stringify({ post_text: c.post, alt_text: '' })}`
+    ? `${c.live ? `${LIVE_NOTE}\n` : ''}Review this chart. Material posted with it, as JSON:\n${JSON.stringify({ post_text: c.post, alt_text: '' })}`
     : 'Classify this image.';
   return {
     model,

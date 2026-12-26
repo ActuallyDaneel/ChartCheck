@@ -1,4 +1,4 @@
-// Scores the saved replies: node eval/score.js [review|triage] [basic|hard] [--misses]
+// Scores the saved replies: node eval/score.js [review|triage] [basic|hard|live] [--misses]
 //
 // The rule was fixed before any model was run:
 //   caught = share of flawed charts that got amber or red AND had the right problem named
@@ -7,11 +7,12 @@
 // A reply that is missing or unusable counts as wrong.
 import { readFile } from 'node:fs/promises';
 import { toVerdict } from '../src/rubric.js';
-import { CHARTS as EVERY, NOT_CHARTS } from './charts.js';
+import { CHARTS as EVERY, LIVE_CHARTS, NOT_CHARTS as OTHERS } from './charts.js';
 
 const job = process.argv[2] ?? 'review';
-const set = process.argv.find((a) => a === 'basic' || a === 'hard');
-const CHARTS = EVERY.filter((c) => !set || Boolean(c.hard) === (set === 'hard'));
+const set = process.argv.find((a) => a === 'basic' || a === 'hard' || a === 'live');
+const NOT_CHARTS = set === 'live' ? [] : OTHERS;
+const CHARTS = set === 'live' ? LIVE_CHARTS : EVERY.filter((c) => !set || Boolean(c.hard) === (set === 'hard'));
 const showMisses = process.argv.includes('--misses');
 const latest = new Map(); // a later good reply replaces an earlier error
 for (const line of (await readFile(`eval/output/${job}.jsonl`, 'utf8')).trim().split('\n')) {
@@ -63,7 +64,7 @@ const table = models.map((model) => {
   if (job === 'triage') {
     const right = (list, kind) => mean(list.flatMap((c) => passes.map((p) => +(at(p, c.id)?.raw?.kind === kind))));
     if (showMisses) for (const c of [...CHARTS, ...NOT_CHARTS]) for (const p of passes) { const got = at(p, c.id)?.raw?.kind; if (got !== (c.expect ? 'chart' : 'not_chart')) console.log(model, c.id, got ?? at(p, c.id)?.error ?? at(p, c.id)?.badReply); }
-    return { ...shared, order: right(CHARTS, 'chart') + right(NOT_CHARTS, 'not_chart'), 'charts found': pct(right(CHARTS, 'chart')), 'others rejected': pct(right(NOT_CHARTS, 'not_chart')) };
+    return { ...shared, order: right(CHARTS, 'chart'), 'charts found': pct(right(CHARTS, 'chart')), ...(NOT_CHARTS.length && { 'others rejected': pct(right(NOT_CHARTS, 'not_chart')) }) };
   }
 
   const per = CHARTS.map((c) => ({ c, runs: passes.map((p) => judge(c, at(p, c.id))) }));

@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { CRITIQUE_PROMPT, CRITIQUE_SCHEMA, TRIAGE_PROMPT, TRIAGE_SCHEMA, toVerdict } from './rubric.js';
+import { CRITIQUE_PROMPT, CRITIQUE_SCHEMA, LIVE_NOTE, TRIAGE_PROMPT, TRIAGE_SCHEMA, toVerdict } from './rubric.js';
 
 const TRIAGE_MODEL = 'claude-haiku-5-5';
 
@@ -47,7 +47,7 @@ export async function isChart(apiKey, image) {
 }
 
 /** Full review of one chart. */
-export async function critique(apiKey, model, image, { postText, altText }) {
+export async function critique(apiKey, model, image, { postText, altText, live }) {
   // Streaming matters here: Chrome stops a worker whose request gets no reply for 30 seconds.
   const response = await connect(apiKey).beta.messages.stream({
     ...serviceOptions(apiKey, model, { review: true }),
@@ -58,7 +58,7 @@ export async function critique(apiKey, model, image, { postText, altText }) {
       role: 'user',
       content: [
         imageBlock(image),
-        { type: 'text', text: `Review this chart. Material posted with it, as JSON:\n${JSON.stringify({ post_text: postText, alt_text: altText })}` },
+        { type: 'text', text: `${live ? `${LIVE_NOTE}\n` : ''}Review this chart. Material posted with it, as JSON:\n${JSON.stringify({ post_text: postText, alt_text: altText })}` },
       ],
     }],
   }).finalMessage();

@@ -2,11 +2,11 @@
 // The Claude API is replaced by a local stand-in with canned replies, so this
 // tests the plumbing and the badges. It says nothing about review quality.
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
 import { mkdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import puppeteer from 'puppeteer-core';
 import { buildExtension } from '../build.js';
+import { fakeApi } from './fake-api.js';
 
 const f = (check, severity, evidence, effect, disclosed = false) => ({ check, severity, evidence, effect, disclosed, confidence: 'high' });
 const REPLIES = {
@@ -24,53 +24,7 @@ const bars = (values, base, title, foot) => `<body style="margin:0;background:#f
   ${values.map((v, i) => `<rect x="${80 + i * 130}" y="${300 - (v - base) / (Math.max(...values) - base) * 220}" width="80" height="${(v - base) / (Math.max(...values) - base) * 220}" fill="#2b6cb0"/><text x="${100 + i * 130}" y="322">${2020 + i}</text>`).join('')}
   <text x="30" y="304">${base}</text><text x="30" y="350" font-size="13">${foot}</text></svg>`;
 
-const images = {};
-const seen = { triage: 0, critique: 0, badAuth: 0, models: new Set() };
-
-const server = createServer(async (req, res) => {
-  const { pathname } = new URL(req.url, 'http://localhost');
-  if (images[pathname]) return res.writeHead(200, { 'content-type': 'image/png' }).end(images[pathname]);
-  if (pathname === '/feed') return res.writeHead(200, { 'content-type': 'text/html' }).end(await readFile('test/feed.html'));
-  const viaOpenRouter = pathname === '/openrouter/v1/messages';
-  if (!viaOpenRouter && pathname !== '/claude/v1/messages') return res.writeHead(404).end();
-
-  let raw = '';
-  for await (const chunk of req) raw += chunk;
-  const body = JSON.parse(raw);
-  if (req.headers.authorization !== (viaOpenRouter ? 'Bearer sk-or-test' : 'Bearer sk-ant-test')) { seen.badAuth++; return res.writeHead(401, { 'content-type': 'application/json' }).end('{"type":"error","error":{"type":"authentication_error","message":"no"}}'); }
-  seen.models.add(body.model);
-  // Like the real services: each rejects the other's model names and extras.
-  if (viaOpenRouter ? !body.model.startsWith('anthropic/') || body.fallbacks : body.model.includes('/') || body.provider) {
-    return res.writeHead(400, { 'content-type': 'application/json' }).end('{"type":"error","error":{"type":"invalid_request_error","message":"wrong service"}}');
-  }
-  const [image, text] = body.messages[0].content;
-
-  if (!body.stream) {
-    seen.triage++;
-    const [w, h] = jpegSize(Buffer.from(image.source.data, 'base64'));
-    return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(message(body.model, JSON.stringify({ kind: w === h ? 'not_chart' : 'chart' }))));
-  }
-  seen.critique++;
-  const reply = Object.entries(REPLIES).find(([post]) => text.text.includes(post))[1];
-  await new Promise((r) => setTimeout(r, 600));
-  res.writeHead(200, { 'content-type': 'text/event-stream' });
-  const send = (data) => res.write(`event: ${data.type}\ndata: ${JSON.stringify(data)}\n\n`);
-  send({ type: 'message_start', message: { ...message(body.model, ''), content: [], stop_reason: null } });
-  send({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } });
-  send({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: JSON.stringify(reply) } });
-  send({ type: 'content_block_stop', index: 0 });
-  send({ type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 1 } });
-  send({ type: 'message_stop' });
-  res.end();
-});
-
-const message = (model, text) => ({ id: 'msg_test', type: 'message', role: 'assistant', model, content: [{ type: 'text', text }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } });
-
-function jpegSize(b) {
-  for (let i = 2; i < b.length; i += 2 + b.readUInt16BE(i + 2)) {
-    if (b[i + 1] >= 0xc0 && b[i + 1] <= 0xc2) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)];
-  }
-}
+const { server, images, seen } = fakeApi({ page: 'test/feed.html', replies: REPLIES });
 
 await mkdir('test/output', { recursive: true });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));

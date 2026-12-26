@@ -1,5 +1,6 @@
 import { bestImageUrl, isPrivatePage } from './images.js';
-import { createBadge, closePanel } from './badge.js';
+import { createBadge } from './badge.js';
+import { watchDrawn } from './drawn.js';
 
 const MIN_WIDTH = 220;
 const MIN_HEIGHT = 130;
@@ -13,6 +14,7 @@ const badged = new Set();
 if (!window.__chartCheck) {
   window.__chartCheck = true;
   start();
+  watchDrawn(ask);
 }
 
 function start() {
@@ -90,5 +92,4 @@ function tidy() {
     const state = tracked.get(img);
     if (!img.isConnected) { forget(img, state); tracked.delete(img); } else state.badge.keep();
   }
-  if (!badged.size) closePanel();
 }

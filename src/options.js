@@ -1,7 +1,6 @@
-import { getSettings, saveSettings } from './settings.js';
+import { EVERYWHERE, getSettings, runEverywhere, saveSettings } from './settings.js';
 
 const $ = (id) => document.getElementById(id);
-const EVERYWHERE = { origins: ['<all_urls>'] };
 
 (async () => {
   const settings = await getSettings();
@@ -19,10 +18,7 @@ $('everywhere').addEventListener('change', async (event) => {
   const box = event.target;
   if (box.checked) {
     box.checked = await chrome.permissions.request(EVERYWHERE);
-    if (box.checked) {
-      const usual = chrome.runtime.getManifest().content_scripts[0].matches;
-      await chrome.scripting.registerContentScripts([{ id: 'everywhere', js: ['content.js'], matches: ['<all_urls>'], excludeMatches: usual, runAt: 'document_idle' }]);
-    }
+    if (box.checked) await runEverywhere();
   } else {
     await chrome.scripting.unregisterContentScripts({ ids: ['everywhere'] });
     await chrome.permissions.remove(EVERYWHERE);

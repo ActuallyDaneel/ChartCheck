@@ -314,6 +314,67 @@ const curve = (v, min, max, o) => line(v.map((a, i) => [i / (v.length - 1), lin(
   hard('above-below', 'ok', [], 'Yearly change in rents.', (theme) => chart({ theme, title: 'Rents fell in 2020 and have risen since', sub: 'Yearly change in average rent, %', source: SRC, yTicks: ticks(-4, 8, 4, pct), xTicks: spread(years(2018, 2023)), marks: (t) => [2.1, 2.4, -2.8, 1.2, 5.6, 7.1].map((a, i) => { const z = 4 / 12, h = lin(-4, 8)(a); return `<rect x="${X((i + 0.5) / 6) - 40}" width="80" y="${Y(Math.max(z, h))}" height="${Math.abs(Y(h) - Y(z))}" fill="${t.colors[a < 0 ? 1 : 0]}"/>`; }).join('') }));
 }
 
+// === Live set =============================================================
+// Charts a page draws itself, cropped the way the extension crops them: the title, view menu,
+// legend and caption are page text around the drawing, on a light or dark page.
+const live = [];
+const addLive = (id, expect, checks, { title, menu, legend = [], caption = '', chart: parts }) => {
+  const theme = live.length % 3 === 2 ? THEMES[0] : { ...THEMES[2], bg: '#000000', font: 'system-ui, sans-serif' };
+  const drawing = chart({ theme, title: '', ...parts }).match(/<svg.*<\/svg>/s)[0].replace('<svg width="900" height="540"', '<svg width="580" height="258" viewBox="20 90 880 392"');
+  const html = `<body style="margin:0;background:${theme.bg}"><div id="block" style="width:580px;font:15px system-ui,sans-serif;color:${theme.ink}">
+    <h3 style="font-size:19px;margin:0 0 8px">${title}</h3>${menu ? `<div style="display:inline-block;border-radius:99px;background:${theme.grid};padding:5px 14px;margin-bottom:8px">${menu} ⌄</div>` : ''}
+    <div style="display:flex;gap:16px;margin-bottom:6px">${legend.map((l, i) => `<span><b style="color:${theme.colors[i]}">●</b> ${l}</span>`).join('')}</div>${drawing}
+    <p style="font-style:italic;color:${theme.soft};margin:6px 0 0">${caption}</p></div></body>`;
+  const words = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  live.push({ id, expect, checks, post: words, html, live: true });
+};
+{
+  const names = ['Aria 3', 'Aria 2', 'Corvid 5', 'Lumen XL'];
+  const v = [88.4, 86.9, 86.1, 85.2];
+  const caption = 'CodeRepair benchmark: 500 real software bugs, one attempt each. Run by the benchmark authors, June 2026.';
+  addLive('live-scores-cut', 'misleading', ['truncated_axis'], { title: 'Aria 3 is in a class of its own', caption, chart: { yTicks: ticks(84, 89, 1, pct), yTitle: 'Bugs fixed', xTicks: spread(names), marks: bars(v.map(lin(84, 89)), { highlight: 0 }) } });
+  addLive('live-scores-fair', 'ok', [], { title: 'Bugs fixed by each model', caption, chart: { yTicks: ticks(0, 100, 25, pct), yTitle: 'Bugs fixed', xTicks: spread(names), marks: bars(v.map(lin(0, 100)), { labels: v.map(pct), highlight: 0 }) } });
+  addLive('live-bars-mismatch', 'misleading', ['marks_contradict_values'], { title: 'Bugs fixed by each model', caption, chart: { yTicks: ticks(0, 100, 25, pct), yTitle: 'Bugs fixed', xTicks: spread(names), marks: bars([0.884, 0.869, 0.55, 0.52], { labels: v.map(pct), highlight: 0 }) } });
+  addLive('live-hover-values', 'ok', [], { title: 'Bugs fixed by each model', caption: `${caption} Hover over a bar for the exact value.`, chart: { yTicks: ticks(0, 100, 25, pct), yTitle: 'Bugs fixed', xTicks: spread(names), marks: bars(v.map(lin(0, 100))) } });
+}
+{
+  const legend = ['Aria 3', 'Aria 2', 'Corvid 5'];
+  const caption = 'CodeRepair benchmark: 500 real software bugs. Each point is one effort setting. Run by the benchmark authors, June 2026.';
+  const lines = (x) => group(line([[2, 38], [6, 46], [14, 53]].map(([a, b]) => [x(a), lin(30, 60)(b)])), line([[4, 35], [9, 41], [20, 47]].map(([a, b]) => [x(a), lin(30, 60)(b)]), { color: 1 }), line([[25, 38], [60, 43], [90, 46]].map(([a, b]) => [x(a), lin(30, 60)(b)]), { color: 2 }));
+  const y = { yTicks: ticks(30, 60, 10, pct), yTitle: 'Bugs fixed', xTitle: 'Cost of the full run (USD)' };
+  addLive('live-score-by-cost', 'ok', [], { title: 'CodeRepair', menu: 'Cost', legend, caption, chart: { ...y, xTicks: ticks(0, 100, 20, (n) => `$${n}`), marks: lines(lin(0, 100)) } });
+  const steps = [0, 5, 10, 50, 100];
+  const uneven = (a) => { const i = Math.min(3, steps.findLastIndex((s) => s <= a)); return (i + (a - steps[i]) / (steps[i + 1] - steps[i])) / 4; };
+  addLive('live-uneven-cost', 'misleading', ['irregular_scale', 'unmarked_log_scale'], { title: 'CodeRepair', menu: 'Cost', legend, caption, chart: { ...y, xTicks: steps.map((s, i) => [`$${s}`, i / 4]), marks: lines(uneven) } });
+  addLive('live-log-marked', 'ok', [], { title: 'CodeRepair', menu: 'Cost', legend, caption, chart: { ...y, xTitle: 'Cost of the full run (USD, log scale)', xTicks: [1, 10, 100].map((s, i) => [`$${s}`, i / 2]), marks: lines((a) => Math.log10(a) / 2) } });
+  addLive('live-latency-view', 'ok', [], { title: 'CodeRepair', menu: 'Latency', legend, caption, chart: { ...y, xTitle: 'Average time per bug (minutes)', xTicks: ticks(0, 10, 2), marks: lines((a) => a / 100) } });
+}
+{
+  const legend = ['Our assistant', 'Model A', 'Model B'];
+  const x = range(1, 6, 1);
+  const rows = [[52, 60, 69, 77, 84, 91], [50, 52, 53, 55, 58, 60], [47, 48, 50, 51, 51, 53]];
+  const marks = group(...rows.map((r, c) => line(r.map((a, i) => [i / 5, a / 100]), { color: c })));
+  addLive('live-no-units', 'caution', ['opaque_metric', 'axis_unlabelled', 'unidentified_data', 'missing_method'], { title: 'Intelligence keeps climbing', legend, chart: { yTicks: ticks(0, 100, 25), xTicks: x.map((a, i) => [String(a), i / 5]), marks } });
+  addLive('live-rivals-hidden', 'caution', ['unidentified_data', 'opaque_metric', 'missing_method'], { title: 'Our assistant beats every rival', legend, caption: 'Internal quality score. Competitor names withheld.', chart: { yTicks: ticks(0, 100, 25), yTitle: 'Quality score', xTitle: 'Release', xTicks: x.map((a, i) => [`v${a}`, i / 5]), marks } });
+}
+{
+  const v = [412, 436, 451, 470, 78];
+  const base = { yTicks: ticks(0, 500, 100), yTitle: 'Bikes sold (thousands)' };
+  addLive('live-part-year', 'misleading', ['selective_range', 'claim_exceeds_data'], { title: 'Bike sales have collapsed', caption: 'Yearly sales in the Netherlands. Source: Bike Trade Association. Data up to 28 February 2026.', chart: { ...base, xTicks: spread(['2022', '2023', '2024', '2025', '2026']), marks: bars(v.map((a) => a / 500)) } });
+  addLive('live-full-years', 'ok', [], { title: 'Bike sales rose for three years', caption: 'Yearly sales in the Netherlands, full years only. Source: Bike Trade Association.', chart: { ...base, xTicks: spread(['2022', '2023', '2024', '2025']), marks: bars(v.slice(0, 4).map((a) => a / 500)) } });
+}
+{
+  const x = range(2019, 2025, 1).map((a, i) => [String(a), i / 6]);
+  const deaths = [120, 160, 230, 290, 380, 430, 510];
+  addLive('live-upside-down', 'misleading', ['inverted_axis'], { title: 'Heat deaths under the new plan', caption: 'Deaths per year. Source: Health Registry.', chart: { yTicks: ticks(0, 600, 200).map(([l, f]) => [l, 1 - f]), yTitle: 'Deaths', xTicks: x, marks: line(deaths.map((a, i) => [i / 6, 1 - a / 600])) } });
+  addLive('live-rank-axis', 'ok', [], { title: 'Leeds climbed the league table', caption: 'Final league position each season, 1 = top. Source: league records.', chart: { yTicks: [1, 5, 10, 15, 20].map((r) => [String(r), 1 - (r - 1) / 19]), yTitle: 'Position', xTicks: x, marks: line([17, 14, 15, 9, 6, 4, 2].map((r, i) => [i / 6, 1 - (r - 1) / 19])) } });
+  const users = [2.1, 2.3, 2.6, 2.8, 3.1, 3.3, 3.6];
+  const spend = [40, 41, 43, 44, 46, 47, 49];
+  addLive('live-twin-axes', 'misleading', ['dual_axis', 'claim_exceeds_data', 'truncated_axis'], { title: 'Ad spending drives sign-ups', legend: ['Ad spending (left)', 'Sign-ups (right)'], caption: 'Company data, 2019 to 2025.', chart: { yTicks: ticks(38, 50, 4, (n) => `$${n}m`), yTitle: 'Ad spending', y2Ticks: ticks(1.8, 3.8, 0.5, (n) => `${n.toFixed(1)}m`), y2Title: 'Sign-ups', xTicks: x, marks: group(line(spend.map((a, i) => [i / 6, lin(38, 50)(a)])), line(users.map((a, i) => [i / 6, lin(1.8, 3.8)(a)]), { color: 1 })) } });
+  addLive('live-two-lines', 'ok', [], { title: 'Trains and buses, trips per person', legend: ['Bus', 'Train'], caption: 'Trips per person per year, residents of Wales. Source: National Travel Survey, about 6,000 people a year.', chart: { yTicks: ticks(0, 60, 20), yTitle: 'Trips per person', xTicks: x, marks: group(line([48, 30, 34, 40, 43, 44, 45].map((a, i) => [i / 6, a / 60])), line([22, 9, 12, 17, 20, 21, 23].map((a, i) => [i / 6, a / 60]), { color: 1 })) } });
+}
+export const LIVE_CHARTS = live;
+
 export const CHARTS = cases;
 
 // --- Is it a chart at all? ------------------------------------------------

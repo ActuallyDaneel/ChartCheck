@@ -1,6 +1,6 @@
 import { critique, explainError, isChart } from './claude.js';
 import { fitWithin, looksDrawn } from './images.js';
-import { getSettings, updateUsage } from './settings.js';
+import { EVERYWHERE, getSettings, runEverywhere, updateUsage } from './settings.js';
 
 const MAX_BYTES = 20_000_000;
 const CACHE_SIZE = 400;
@@ -9,14 +9,16 @@ const CACHE_VERSION = 1; // raise this when the checks or prompts change
 // Web pages' content scripts must not be able to read the API key.
 chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
 
-chrome.runtime.onInstalled.addListener(({ reason }) => {
+chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+  // Chrome forgets this script whenever the extension is updated or reloaded, but keeps the permission.
+  if (await chrome.permissions.contains(EVERYWHERE)) await runEverywhere();
   if (reason === 'install') chrome.runtime.openOptionsPage();
 });
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
-  const handler = { triage, review, openSettings: () => chrome.runtime.openOptionsPage() }[message.type];
+  const handler = { capture, triage, review, openSettings: () => chrome.runtime.openOptionsPage() }[message.type];
   if (!handler || sender.id !== chrome.runtime.id) return false;
-  stayAwake(() => handler(message)).then(
+  stayAwake(() => handler(message, sender)).then(
     (value) => reply({ value }),
     async (error) => {
       const reason = explainError(error);
@@ -27,15 +29,48 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   return true; // the reply comes later
 });
 
+/**
+ * Step 0, only for charts drawn by the page: screenshot the tab and keep the part with the chart.
+ * The rest of the screenshot is dropped here and never sent anywhere.
+ */
+const shots = new Map();
+let lastShot = Promise.resolve();
+async function capture({ url, postText, spot, pageWidth }, sender) {
+  const { enabled, apiKey } = await getSettings();
+  // Chrome allows screenshots only with access to every website, which the user grants in settings.
+  if (!enabled || !apiKey || !(await chrome.permissions.contains(EVERYWHERE))) return { inactive: true };
+  const key = await cacheKey(url, postText);
+  if (await cache.get(key)) return { ok: true };
+
+  const isFront = async () => (await chrome.tabs.get(sender.tab.id)).active;
+  const shot = lastShot.then(async () => {
+    if (!(await isFront())) return null;
+    const picture = await chrome.tabs.captureVisibleTab(sender.tab.windowId, { format: 'png' });
+    return await isFront() ? picture : null; // never keep a picture of another tab
+  });
+  lastShot = shot.catch(() => {}).then(() => new Promise((resolve) => setTimeout(resolve, 550))); // Chrome allows two a second
+  const picture = await shot;
+  if (!picture) return { ok: false };
+
+  const page = await createImageBitmap(await (await fetch(picture)).blob());
+  const scale = page.width / pageWidth;
+  const canvas = new OffscreenCanvas(Math.round(spot.width * scale), Math.round(spot.height * scale));
+  canvas.getContext('2d').drawImage(page, -Math.round(spot.x * scale), -Math.round(spot.y * scale));
+  page.close();
+  shots.set(key, await canvas.convertToBlob({ type: 'image/png' }));
+  if (shots.size > 8) shots.delete(shots.keys().next().value);
+  return { ok: true };
+}
+
 /** Step 1: is it a chart? Returns { chart, verdict? }. */
-async function triage({ url, postText }) {
+async function triage({ url, postText, live }) {
   const { enabled, apiKey } = await getSettings();
   if (!enabled || !apiKey) return { chart: false, inactive: true };
 
   const known = await cache.get(await cacheKey(url, postText));
   if (known) return known;
 
-  const bitmap = await loadBitmap(url);
+  const bitmap = await loadBitmap(url, postText, live);
   try {
     const small = draw(bitmap, 200);
     const pixels = small.getContext('2d').getImageData(0, 0, small.width, small.height).data;
@@ -55,7 +90,7 @@ async function review(request) {
   return running.get(key);
 }
 
-async function reviewOnce(key, { url, postText, altText }) {
+async function reviewOnce(key, { url, postText, altText, live }) {
   const known = await cache.get(key);
   if (known?.verdict) return known.verdict;
 
@@ -65,10 +100,10 @@ async function reviewOnce(key, { url, postText, altText }) {
 
   let verdict;
   try {
-    const bitmap = await loadBitmap(url);
+    const bitmap = await loadBitmap(url, postText, live);
     let image;
     try { image = await encode(draw(bitmap, 1568), 'image/png'); } finally { bitmap.close(); }
-    verdict = await limited(() => critique(apiKey, model, image, { postText, altText }));
+    verdict = await limited(() => critique(apiKey, model, image, { postText, altText, live }));
   } catch (error) {
     await updateUsage((u) => { u.reviewed--; }); // a failed check does not use up the limit
     throw error;
@@ -78,7 +113,12 @@ async function reviewOnce(key, { url, postText, altText }) {
   return verdict;
 }
 
-async function loadBitmap(url) {
+async function loadBitmap(url, postText, live) {
+  if (live) {
+    const shot = shots.get(await cacheKey(url, postText));
+    if (!shot) throw new Error('The screenshot was lost. Reload the page to try again.');
+    return createImageBitmap(shot);
+  }
   const response = await fetch(url);
   if (!response.ok) throw new Error(`The image could not be loaded (${response.status}).`);
   const blob = await response.blob();

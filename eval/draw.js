@@ -1,7 +1,7 @@
 // Draws the test charts to eval/output/charts. Half are saved as compressed JPEGs, like feed images.
 import { copyFile, mkdir } from 'node:fs/promises';
 import puppeteer from 'puppeteer-core';
-import { CHARTS, NOT_CHARTS } from './charts.js';
+import { CHARTS, LIVE_CHARTS, NOT_CHARTS } from './charts.js';
 
 const DIR = 'eval/output/charts';
 await mkdir(DIR, { recursive: true });
@@ -21,6 +21,13 @@ try {
     await page.setContent(html);
     await page.screenshot(i % 2 ? { path: `${DIR}/${id}.jpg`, type: 'jpeg', quality: 75 } : { path: `${DIR}/${id}.png` });
   }
+  for (const { id, html } of LIVE_CHARTS) {
+    await page.setContent(html);
+    await (await page.$('#block')).screenshot({ path: `${DIR}/${id}.png` });
+  }
+  await page.setViewport({ width: 1300, height: 1720 });
+  await page.setContent(`<body style="margin:0;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:#888">${LIVE_CHARTS.map((c) => `<div style="height:425px;background:#fff;overflow:hidden"><b style="font:13px sans-serif">${c.id} → ${c.expect}</b><iframe style="border:0;width:600px;height:740px;transform:scale(.53);transform-origin:0 0;display:block" srcdoc="${c.html.replaceAll('&', '&amp;').replaceAll('"', '&quot;')}"></iframe></div>`).join('')}</body>`);
+  await page.screenshot({ path: 'eval/output/sheet-live.png' });
   // Contact sheets, for checking the answer key by eye.
   for (let s = 0; s * 12 < all.length; s++) {
     await page.setViewport({ width: 1500, height: 1290 });

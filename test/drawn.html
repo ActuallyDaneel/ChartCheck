@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Pretend report</title>
+<style>body{margin:0;background:#0b0d10;color:#e8ebef;font:16px system-ui}article{max-width:560px;margin:0 auto;padding:20px}p{line-height:1.6}
+.chart{margin:24px 0}.chart h3{margin:0 0 6px}.legend{color:#6db3f2;margin:0 0 8px}figcaption{font-style:italic;color:#aab}svg text{fill:#ccd;font:12px sans-serif}.gap{height:420px}
+#banner{position:fixed;left:0;right:0;bottom:0;height:640px;background:#333}</style>
+<div id="banner">We use cookies</div>
+<article>
+  <p>Long introduction, long introduction, long introduction, long introduction, long introduction. My account: someone.</p>
+  <figure class="chart" id="svgBlock"><h3>Speed test results</h3><button id="view">Switch view</button><p class="legend">● Our phone</p><div id="svgHome"></div><figcaption>Higher is better.</figcaption></figure>
+  <div class="gap"></div>
+  <figure class="chart" id="canvasBlock"><h3>Rainfall by month</h3><canvas id="canvas" width="520" height="240"></canvas></figure>
+  <div class="gap"></div>
+  <svg id="art" width="500" height="220"><rect width="500" height="220" fill="#264"/><circle cx="90" cy="90" r="50" fill="#fc6"/><path d="M0 220L200 90L500 220" fill="#486"/><text x="20" y="40">Our story</text></svg>
+  <canvas id="game" width="500" height="220"></canvas>
+</article>
+<script>
+  // Like Vega: every update swaps in a whole new drawing. The marks change size, the space does not.
+  const VIEWS = { Speed: [97, 98, 99], Battery: [30, 60, 90] };
+  let view = 'Speed';
+  function drawSvg(values = VIEWS[view], base = view === 'Speed' ? 96 : 0) {
+    const max = Math.max(...values), y = (v) => 200 - (v - base) / (max - base) * 170;
+    svgHome.innerHTML = `<svg id="svg" width="520" height="240"><text x="4" y="204">${base}</text><text x="4" y="34">${max}</text><text x="230" y="236">${view}</text>${values.map((v, i) => `<rect x="${60 + i * 150}" y="${y(v)}" width="90" height="${200 - y(v)}" fill="#6db3f2"/><text x="${90 + i * 150}" y="216">${2021 + i}</text>`).join('')}</svg>`;
+    svg.onpointermove = () => { if (!document.getElementById('tip')) svg.insertAdjacentHTML('beforeend', '<text id="tip" x="200" y="100">Value: 98</text>'); };
+    svg.onpointerleave = () => document.getElementById('tip')?.remove();
+  }
+  drawSvg();
+  document.getElementById('view').onclick = () => { view = view === 'Speed' ? 'Battery' : 'Speed'; drawSvg(); };
+  const c = canvas.getContext('2d');
+  c.fillStyle = '#fff'; c.fillRect(0, 0, 520, 240); c.fillStyle = '#2b6cb0';
+  [40, 80, 95, 50].forEach((v, i) => c.fillRect(60 + i * 110, 210 - v * 2, 70, v * 2));
+  const g = game.getContext('2d'); let t = 0;
+  setInterval(() => { t += 5; g.fillStyle = '#123'; g.fillRect(0, 0, 500, 220); g.fillStyle = '#f55'; g.fillRect(t % 460, 80, 60, 60); }, 40);
+</script></html>

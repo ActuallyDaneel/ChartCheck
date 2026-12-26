@@ -9,6 +9,15 @@ export async function saveSettings(changes) {
   await chrome.storage.local.set({ settings: { ...(await getSettings()), ...changes } });
 }
 
+export const EVERYWHERE = { origins: ['<all_urls>'] };
+
+/** Runs the content script on every website. The user must have granted EVERYWHERE first. */
+export async function runEverywhere() {
+  if ((await chrome.scripting.getRegisteredContentScripts({ ids: ['everywhere'] })).length) return;
+  const usual = chrome.runtime.getManifest().content_scripts[0].matches;
+  await chrome.scripting.registerContentScripts([{ id: 'everywhere', js: ['content.js'], matches: ['<all_urls>'], excludeMatches: usual, runAt: 'document_idle' }]);
+}
+
 const today = () => new Date().toLocaleDateString('en-CA');
 
 /** Counts for today. They start again from zero at midnight. */

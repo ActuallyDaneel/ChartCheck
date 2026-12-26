@@ -1,6 +1,6 @@
 # Which model reviews charts best?
 
-Run on 24 December 2026 through OpenRouter. Total cost $5.65.
+Run on 24 December 2026 through OpenRouter, with drawn charts added on 26 December. Total cost $5.99.
 
 **Pick: Claude Sonnet 5.6.** It made no mistakes on either set, in about 3 to 4 seconds and for
 about 1 cent a chart. **GPT-6.2 Sol is a statistical tie at less than half the price.** If cost matters
@@ -45,6 +45,23 @@ whose 28% slice is bigger than its 41% slice.
 **Is it a chart at all?** (50 images) Five cheap models got all 50 right. Claude Haiku 5.5 got all 48
 it answered right; two requests were lost to a connection problem on our side. Qwen4 35B missed two
 charts. The current choice, Haiku, is fine.
+
+## Charts drawn on the page
+
+16 more invented charts (8 flawed) in the style of interactive charts on web pages: dark and light
+themes, view menus, legends, captions. Each picture is cropped to the chart block, as the extension
+does. Only the models the extension uses by default were run.
+
+- **Claude Sonnet 5.6, 2 runs:** caught 8 of 8 flawed charts and cleared 8 of 8 sound ones, both
+  times. About 1.1 cents and 5 seconds a chart.
+- **Badge color:** 14 of 16 matched the answer key, both times. `live-part-year` got amber where
+  the key says red, and `live-rivals-hidden` got red where the key says amber. The right problem was
+  named in both, and no sound chart was flagged.
+- **Claude Haiku 5.5, 1 run:** recognized all 16 as charts.
+
+With 8 flawed and 8 sound charts, a perfect score still allows for a real error rate of up to about
+a third on either kind. The pictures were sent straight to the models, so this does not
+test the extension's own screenshots; `npm run test:drawn` covers those with canned replies.
 
 ## How far to trust this
 

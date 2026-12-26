@@ -27,7 +27,11 @@ drawn fairly. It does **not** mean the numbers are true.
 4. Claude Sonnet 5.6 (or Opus 5.6) goes through the checks in `rubric.js` and lists what it finds.
    If its safety filter declines a chart, the Claude API retries on another Claude model. With an
    OpenRouter key there is no retry, and the badge is a grey ?.
-5. `toVerdict` in `rubric.js` turns the findings into a badge using fixed rules.
+5. Charts the page draws itself (SVG or canvas) have no image to fetch. `drawn.js` waits until one is
+   still, fully on screen and not covered, then `background.js` takes a screenshot and crops it to the
+   chart with its title, legend and caption. Switching views checks the new view, up to 6 per chart
+   and visit. Hovering, resizing and live updates do not. This needs **Run on every website** to be on.
+6. `toVerdict` in `rubric.js` turns the findings into a badge using fixed rules.
 
 Keys starting with `sk-or-` go to OpenRouter, all others to the Claude API. The differences are in
 `serviceOptions` in `claude.js`.
@@ -40,12 +44,16 @@ To change what counts as misleading, edit `rubric.js`, then raise `CACHE_VERSION
 - `npm test`: the verdict rules and image helpers.
 - `npm run test:browser`: the built extension in real Chrome, on a pretend feed with canned API
   replies. It does not measure how good the reviews are.
-- `eval/`: 64 charts with known answers, for comparing models. Results are in
+- `npm run test:drawn`: the same for charts drawn by the page.
+- `eval/`: 80 charts with known answers, for comparing models. Results are in
   [eval/RESULTS.md](eval/RESULTS.md).
 
 ## Known gaps
 
 - Review quality is measured on invented charts only, not on charts from real feeds.
   See [eval/RESULTS.md](eval/RESULTS.md).
-- Only `<img>` images are seen. Charts drawn with canvas or SVG, and video, are skipped.
+- Charts embedded from another site (in a frame, such as Datawrapper) and video are skipped.
+- A drawn chart taller than the window is never fully on screen, so it is not checked.
+- Reviews of drawn charts were right on all 16 invented test charts, but have not been measured on
+  charts from real websites.
 - Each user needs their own API key. A public release would need a server that holds the key.
