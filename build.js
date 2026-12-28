@@ -16,7 +16,7 @@ export async function buildExtension({ outdir = 'dist', claudeApi = 'https://api
     target: 'chrome120',
     define: { __CLAUDE_API__: JSON.stringify(claudeApi), __OPENROUTER_API__: JSON.stringify(openRouterApi) },
   });
-  for (const file of ['popup.html', 'options.html', 'ui.css']) await cp(`src/${file}`, `${outdir}/${file}`);
+  for (const file of ['popup.html', 'options.html', 'ui.css', 'icon.svg', 'icons']) await cp(`src/${file}`, `${outdir}/${file}`, { recursive: true });
 
   const manifest = JSON.parse(await readFile('src/manifest.json', 'utf8'));
   manifest.host_permissions.push(...extraMatches);

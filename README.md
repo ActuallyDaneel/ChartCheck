@@ -4,10 +4,10 @@ A Chrome and Edge extension that finds charts in your feed and puts a badge on e
 
 | Badge | Meaning |
 | --- | --- |
-| Green ✓ | No presentation problems found. Small notes may be in the details. |
+| Green ✓ | No presentation problems found. Point at the tick to see the words. Small notes may be in the details. |
 | Amber ! | Read with care: missing context, or an unusual choice the chart does state. |
 | Red ✕ | A serious distortion the chart does not mention, such as a cut-off bar axis. |
-| Grey ? | Too small to read, or not checked. |
+| Grey ? or – | Too small to read (?), or not checked (–). |
 
 Click a badge for the evidence and what the chart does support. A tick means the chart is
 drawn fairly. It does **not** mean the numbers are true.
@@ -26,7 +26,7 @@ drawn fairly. It does **not** mean the numbers are true.
 3. Claude Haiku 5.5 answers one question: is this a data chart?
 4. Claude Sonnet 5.6 (or Opus 5.6) goes through the checks in `rubric.js` and lists what it finds.
    If its safety filter declines a chart, the Claude API retries on another Claude model. With an
-   OpenRouter key there is no retry, and the badge is a grey ?.
+   OpenRouter key there is no retry, and the badge is a grey –.
 5. Charts the page draws itself (SVG or canvas) have no image to fetch. `drawn.js` waits until one is
    still, fully on screen and not covered, then `background.js` takes a screenshot and crops it to the
    chart with its title, legend and caption. Switching views checks the new view, up to 6 per chart

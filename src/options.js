@@ -4,13 +4,13 @@ const $ = (id) => document.getElementById(id);
 
 (async () => {
   const settings = await getSettings();
-  for (const id of ['apiKey', 'model', 'dailyLimit']) $(id).value = settings[id];
+  for (const name of ['apiKey', 'model', 'dailyLimit']) $('form').elements[name].value = settings[name];
   $('everywhere').checked = (await chrome.scripting.getRegisteredContentScripts({ ids: ['everywhere'] })).length > 0;
 })();
 
 $('form').addEventListener('submit', async (event) => {
   event.preventDefault();
-  await saveSettings({ apiKey: $('apiKey').value.trim(), model: $('model').value, dailyLimit: $('dailyLimit').valueAsNumber });
+  await saveSettings({ apiKey: $('apiKey').value.trim(), model: $('form').elements.model.value, dailyLimit: $('dailyLimit').valueAsNumber });
   $('saved').textContent = 'Saved. Reload any open feeds.';
 });
 

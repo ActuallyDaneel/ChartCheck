@@ -60,7 +60,7 @@ try {
   const page = await browser.newPage();
   const problems = [];
   page.on('pageerror', (e) => problems.push(e.message));
-  const badges = () => page.$$eval('chart-check-badge', (all) => all.map((b) => [b.parentElement.querySelector('img').id, b.dataset.level, b.shadowRoot.querySelector('button').innerText.replace(/\s+/g, ' ')]));
+  const badges = () => page.$$eval('chart-check-badge', (all) => all.map((b) => [b.parentElement.querySelector('img').id, b.dataset.level, b.shadowRoot.querySelector('button').ariaLabel.replace(/^Chart check: .*?\. (.*)\.$/, '$1')]));
   // Only the main run scrolls. The others use a window tall enough to show every post at once.
   const settle = async ({ scroll = false } = {}) => {
     await page.setViewport({ width: 760, height: scroll ? 900 : 2600 });
@@ -84,7 +84,7 @@ try {
   // The real run, with an OpenRouter key and the default reviewer.
   await store({ apiKey: 'sk-or-test' });
   await page.reload();
-  const expected = { crime: 'misleading: ✕ Cut-off axis', user: 'caution: ! Unclear metric', rain: 'ok: ✓ No issues found' };
+  const expected = { crime: 'misleading: Cut-off axis', user: 'caution: Unclear metric', rain: 'ok: No issues found' };
   assert.deepEqual(await settle({ scroll: true }), expected);
   assert.equal(seen.triage, 4, 'the photo is filtered out locally, the logo by the cheap model');
   assert.equal(seen.critique, 3);
@@ -93,12 +93,20 @@ try {
   await new Promise((r) => setTimeout(r, 300));
   await page.screenshot({ path: 'test/output/feed-top.png' });
 
+  // Flawed charts are named. A sound one gets only a tick until someone points at it.
+  const words = (img) => page.evaluate((i) => document.querySelector(i).parentElement.querySelector('chart-check-badge').shadowRoot.querySelector('button').innerText.trim(), img);
+  assert.equal(await words('#crime'), 'Cut-off axis');
+  assert.equal(await words('#rain'), '');
+  await page.evaluate(() => document.querySelector('#rain').scrollIntoView({ block: 'center' }));
+  await (await page.evaluateHandle(() => document.querySelector('#rain').parentElement.querySelector('chart-check-badge').shadowRoot.querySelector('button'))).hover();
+  assert.equal(await words('#rain'), 'No issues found');
+
   // Clicking opens the details and does not follow the link around the image.
   await page.evaluate(() => document.querySelector('#user').closest('article').scrollIntoView({ block: 'start' }));
   await new Promise((r) => setTimeout(r, 300));
   await (await page.evaluateHandle(() => document.querySelector('#user').parentElement.querySelector('chart-check-badge').shadowRoot.querySelector('button'))).click();
   const panel = await page.$eval('chart-check-panel', (p) => p.shadowRoot.querySelector('section').innerText);
-  assert.match(panel, /Read with care[\s\S]*Unclear metric \(stated on the chart\)[\s\S]*Unmarked log scale[\s\S]*What the chart supports/);
+  assert.match(panel, /Read with care[\s\S]*Unclear metric \(stated on the chart\)[\s\S]*Unmarked log scale \(minor\)[\s\S]*What the chart supports/);
   assert.equal(new URL(page.url()).pathname, '/feed');
   await page.screenshot({ path: 'test/output/panel.png' });
   await page.keyboard.press('Escape');
@@ -185,7 +193,7 @@ try {
   await forget();
   await store({ apiKey: 'sk-or-test', dailyLimit: 6 });
   await page.reload();
-  assert.ok(Object.values(await settle()).every((t) => t === 'unchecked: ? Daily limit reached'));
+  assert.ok(Object.values(await settle()).every((t) => t === 'unchecked: Daily limit reached'));
   assert.equal(seen.critique, 6);
   await store({ apiKey: 'sk-or-test', enabled: false });
   await page.reload();
@@ -196,9 +204,11 @@ try {
   await options.goto(`chrome-extension://${id}/options.html`);
   await options.waitForFunction(() => document.querySelector('#dailyLimit').value === '40');
   await options.$eval('#dailyLimit', (e) => { e.value = '25'; });
+  await options.click('input[value=claude-opus-5-6]');
   await options.click('form button');
   await options.waitForFunction(() => document.querySelector('#saved').textContent.startsWith('Saved'));
-  assert.equal((await worker.evaluate(() => chrome.storage.local.get('settings'))).settings.dailyLimit, 25);
+  const saved = (await worker.evaluate(() => chrome.storage.local.get('settings'))).settings;
+  assert.deepEqual([saved.dailyLimit, saved.model, saved.apiKey], [25, 'claude-opus-5-6', 'sk-or-test']);
   await options.screenshot({ path: 'test/output/settings.png' });
   await options.goto(`chrome-extension://${id}/popup.html`);
   await options.waitForFunction(() => document.querySelector('#counts').textContent.includes('6 of 25'));

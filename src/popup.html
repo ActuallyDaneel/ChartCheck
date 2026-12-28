@@ -1,9 +1,9 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><title>ChartCheck</title><link rel="stylesheet" href="ui.css">
-<body class="popup"><main>
-  <h1>ChartCheck</h1>
-  <p id="setup" class="bad" hidden>Add your API key in settings to start.</p>
-  <label class="check"><input type="checkbox" id="enabled"> Check charts in my feed</label>
-  <p id="counts"></p>
+<body class="popup">
+  <header class="brand"><img src="icon.svg" alt="" width="20" height="20"><h1>ChartCheck</h1></header>
+  <p id="setup" hidden>Add your API key in settings to start.</p>
+  <label class="switch">Check charts in my feed <input type="checkbox" role="switch" id="enabled"></label>
+  <div id="today"><p id="counts"></p><meter id="used" min="0" aria-label="Share of today's limit used"></meter></div>
   <p id="error" class="bad" hidden></p>
-  <button id="settings" type="button">Settings</button>
-</main><script src="popup.js"></script></body></html>
+  <div><button id="settings" class="plain" type="button">Settings</button></div>
+<script src="popup.js"></script></body></html>
